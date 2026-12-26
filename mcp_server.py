@@ -4,6 +4,11 @@ import os
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
+from pydantic import BaseModel
+
+from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
+
 from main import (
     user_ctx,
     user_from_token,
@@ -16,11 +21,6 @@ from main import (
     conn,
     init_db,
 )
-
-from mcp.server.fastmcp import FastMCP
-from mcp.server.transport_security import TransportSecuritySettings
-
-from pydantic import BaseModel
 
 
 # --------------------------------------------------
@@ -113,18 +113,40 @@ class OrderOutput(BaseModel):
 # MCP TRANSPORT SECURITY
 # --------------------------------------------------
 
+default_hosts = (
+    "localhost:*,"
+    "127.0.0.1:*,"
+    "twiggy-genie-ahcn.onrender.com:*"
+)
+
 allowed_hosts = [
     host.strip()
     for host in os.getenv(
         "MCP_ALLOWED_HOSTS",
-        "localhost:*,127.0.0.1:*"
+        default_hosts
     ).split(",")
     if host.strip()
 ]
 
+default_origins = (
+    "http://localhost:6274,"
+    "http://127.0.0.1:6274,"
+    "https://twiggy-genie-ahcn.onrender.com"
+)
+
+allowed_origins = [
+    origin.strip()
+    for origin in os.getenv(
+        "MCP_ALLOWED_ORIGINS",
+        default_origins
+    ).split(",")
+    if origin.strip()
+]
+
 transport_security = TransportSecuritySettings(
+    enable_dns_rebinding_protection=True,
     allowed_hosts=allowed_hosts,
-    allowed_origins=[]
+    allowed_origins=allowed_origins,
 )
 
 
@@ -135,12 +157,12 @@ transport_security = TransportSecuritySettings(
 mcp = FastMCP(
     "Twiggy Genie",
     json_response=True,
-    transport_security=transport_security
+    transport_security=transport_security,
 )
 
 
 # --------------------------------------------------
-# MCP TOOL 1: SEARCH RESTAURANTS
+# TOOL 1: SEARCH RESTAURANTS
 # --------------------------------------------------
 
 @mcp.tool()
@@ -151,7 +173,7 @@ def search_restaurants(
     max_price: int | None = None,
     min_rating: float | None = None,
     max_eta: int | None = None,
-    query: str | None = None
+    query: str | None = None,
 ) -> list[RestaurantHit]:
     """Search open restaurants using location, cuisine, price, rating and ETA filters."""
 
@@ -162,7 +184,7 @@ def search_restaurants(
         max_price,
         min_rating,
         max_eta,
-        query
+        query,
     )
 
     return [
@@ -172,7 +194,7 @@ def search_restaurants(
 
 
 # --------------------------------------------------
-# MCP TOOL 2: GET MENU
+# TOOL 2: GET MENU
 # --------------------------------------------------
 
 @mcp.tool()
@@ -183,15 +205,15 @@ def get_menu(restaurant_id: str) -> dict:
 
 
 # --------------------------------------------------
-# MCP TOOL 3: ADD TO CART
+# TOOL 3: ADD TO CART
 # --------------------------------------------------
 
 @mcp.tool()
 def add_to_cart(
     dish_id: str,
-    quantity: int = 1
+    quantity: int = 1,
 ) -> CartOutput:
-    """Add a dish after server-side dietary, allergen and restaurant availability checks."""
+    """Add a dish after server-side dietary, allergen and availability checks."""
 
     result = add_impl(dish_id, quantity)
 
@@ -199,7 +221,7 @@ def add_to_cart(
 
 
 # --------------------------------------------------
-# MCP TOOL 4: VIEW CART
+# TOOL 4: VIEW CART
 # --------------------------------------------------
 
 @mcp.tool()
@@ -210,18 +232,16 @@ def view_cart() -> CartOutput:
 
 
 # --------------------------------------------------
-# MCP TOOL 5: PREVIEW ORDER
+# TOOL 5: PREVIEW ORDER
 # --------------------------------------------------
 
 @mcp.tool()
 def preview_order(
-    approve_over_2000: bool = False
+    approve_over_2000: bool = False,
 ) -> PreviewOutput:
-    """
-    Preview the cart and generate a one-time confirmation ID.
+    """Preview the cart and generate a one-time confirmation ID.
 
-    Orders above ₹2,000 require explicit additional user approval.
-    The confirmation ID must be used to place the order.
+    Orders above ₹2,000 require explicit additional approval.
     """
 
     result = preview_impl(approve_over_2000)
@@ -230,17 +250,14 @@ def preview_order(
 
 
 # --------------------------------------------------
-# MCP TOOL 6: PLACE ORDER
+# TOOL 6: PLACE ORDER
 # --------------------------------------------------
 
 @mcp.tool()
 def place_order(
-    confirmation_id: str
+    confirmation_id: str,
 ) -> OrderOutput:
-    """
-    Place an order only with a valid, unexpired,
-    unused confirmation ID from preview_order.
-    """
+    """Place an order only with a valid, unexpired confirmation ID."""
 
     result = place_impl(confirmation_id)
 
@@ -248,7 +265,7 @@ def place_order(
 
 
 # --------------------------------------------------
-# MCP TOOL 7: TRACK ORDER
+# TOOL 7: TRACK ORDER
 # --------------------------------------------------
 
 @mcp.tool()
@@ -258,32 +275,32 @@ def track_order(order_id: str) -> OrderOutput:
     from main import current_user
 
     user = current_user()
-
     database = conn()
 
-    row = database.execute(
-        """
-        SELECT *
-        FROM orders
-        WHERE id = ? AND user_id = ?
-        """,
-        (order_id, user["id"])
-    ).fetchone()
+    try:
+        row = database.execute(
+            """
+            SELECT *
+            FROM orders
+            WHERE id = ? AND user_id = ?
+            """,
+            (order_id, user["id"]),
+        ).fetchone()
 
-    database.close()
+        if not row:
+            raise ValueError("Order not found")
 
-    if not row:
-        raise ValueError("Order not found")
-
-    return OrderOutput(
-        order_id=order_id,
-        status=row["status"],
-        total=row["total"]
-    )
+        return OrderOutput(
+            order_id=order_id,
+            status=row["status"],
+            total=row["total"],
+        )
+    finally:
+        database.close()
 
 
 # --------------------------------------------------
-# MCP TOOL 8: CANCEL ORDER
+# TOOL 8: CANCEL ORDER
 # --------------------------------------------------
 
 @mcp.tool()
@@ -293,43 +310,42 @@ def cancel_order(order_id: str) -> OrderOutput:
     from main import current_user
 
     user = current_user()
-
     database = conn()
 
-    row = database.execute(
-        """
-        SELECT status, total
-        FROM orders
-        WHERE id = ? AND user_id = ?
-        """,
-        (order_id, user["id"])
-    ).fetchone()
+    try:
+        row = database.execute(
+            """
+            SELECT status, total
+            FROM orders
+            WHERE id = ? AND user_id = ?
+            """,
+            (order_id, user["id"]),
+        ).fetchone()
 
-    if not row:
+        if not row:
+            raise ValueError("Order not found")
+
+        if row["status"] not in ("PLACED", "ACCEPTED"):
+            raise ValueError("Order can no longer be cancelled")
+
+        database.execute(
+            """
+            UPDATE orders
+            SET status = 'CANCELLED'
+            WHERE id = ?
+            """,
+            (order_id,),
+        )
+
+        database.commit()
+
+        return OrderOutput(
+            order_id=order_id,
+            status="CANCELLED",
+            total=row["total"],
+        )
+    finally:
         database.close()
-        raise ValueError("Order not found")
-
-    if row["status"] not in ("PLACED", "ACCEPTED"):
-        database.close()
-        raise ValueError("Order can no longer be cancelled")
-
-    database.execute(
-        """
-        UPDATE orders
-        SET status = 'CANCELLED'
-        WHERE id = ?
-        """,
-        (order_id,)
-    )
-
-    database.commit()
-    database.close()
-
-    return OrderOutput(
-        order_id=order_id,
-        status="CANCELLED",
-        total=row["total"]
-    )
 
 
 # --------------------------------------------------
@@ -345,20 +361,20 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
         auth_header = request.headers.get(
             "authorization",
-            ""
+            "",
         )
 
         if not auth_header.startswith("Bearer "):
             return JSONResponse(
                 {"error": "Valid bearer token required"},
-                status_code=401
+                status_code=401,
             )
 
-        try:
-            token_value = auth_header.removeprefix(
-                "Bearer "
-            ).strip()
+        token_value = auth_header.removeprefix(
+            "Bearer "
+        ).strip()
 
+        try:
             user = user_from_token(token_value)
 
             if not user:
@@ -367,15 +383,13 @@ class AuthMiddleware(BaseHTTPMiddleware):
         except Exception:
             return JSONResponse(
                 {"error": "Valid bearer token required"},
-                status_code=401
+                status_code=401,
             )
 
         context_token = user_ctx.set(user["id"])
 
         try:
-            response = await call_next(request)
-            return response
-
+            return await call_next(request)
         finally:
             user_ctx.reset(context_token)
 
@@ -383,9 +397,6 @@ class AuthMiddleware(BaseHTTPMiddleware):
 # --------------------------------------------------
 # ASGI APPLICATION
 # --------------------------------------------------
-
-# Transport security is already configured in FastMCP.
-# Do not pass transport_security again here.
 
 app = mcp.streamable_http_app()
 
@@ -402,8 +413,13 @@ if __name__ == "__main__":
 
     uvicorn.run(
         app,
-        host="127.0.0.1",
-        port=int(os.getenv("MCP_PORT", "8001")),
+        host="0.0.0.0",
+        port=int(
+            os.getenv(
+                "PORT",
+                os.getenv("MCP_PORT", "8001"),
+            )
+        ),
         proxy_headers=True,
-        forwarded_allow_ips="127.0.0.1"
+        forwarded_allow_ips="*",
     )
