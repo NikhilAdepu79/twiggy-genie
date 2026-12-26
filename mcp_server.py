@@ -413,13 +413,8 @@ if __name__ == "__main__":
 
     uvicorn.run(
         app,
-        host="0.0.0.0",
-        port=int(
-            os.getenv(
-                "PORT",
-                os.getenv("MCP_PORT", "8001"),
-            )
-        ),
+        host="127.0.0.1",
+        port=int(os.getenv("MCP_PORT", "8001")),
         proxy_headers=True,
-        forwarded_allow_ips="*",
+        forwarded_allow_ips="127.0.0.1",
     )
