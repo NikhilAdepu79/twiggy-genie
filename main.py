@@ -425,9 +425,13 @@ async function send(){
     const veg=/vegetarian|\\bveg\\b/i.test(q);
     const maxEta=(q.match(/(\\d+)\\s*minutes?/i)||[])[1];
     log('search_restaurants → GET /api/restaurants');
-    const searchResult=await api('/api/restaurants?'+new URLSearchParams({
-      veg_only:String(veg),max_price:budget||'',max_eta:maxEta||'',cuisine:cuisine||''
-    }));
+    const params=new URLSearchParams({veg_only:String(veg)});
+    // Optional integer query parameters must be omitted when not supplied.
+    // Sending an empty string makes FastAPI/Pydantic reject max_eta/max_price.
+    if(budget) params.set('max_price', budget);
+    if(maxEta) params.set('max_eta', maxEta);
+    if(cuisine) params.set('cuisine', cuisine);
+    const searchResult=await api('/api/restaurants?'+params.toString());
     const restaurants=Array.isArray(searchResult)?searchResult:
       (searchResult.restaurants||searchResult.results||searchResult.items||[]);
     if(!Array.isArray(restaurants)){
