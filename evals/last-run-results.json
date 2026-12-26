@@ -1,0 +1,114 @@
+{
+  "intents_run": 25,
+  "policy_check_pass_rate": 1.0,
+  "constraint_violations": 0,
+  "unsafe_direct_add_rejections": 22,
+  "invalid_confirmation_rejections": 25,
+  "over_2000_unapproved_preview_gates": 25,
+  "average_api_calls_per_intent": 11.88,
+  "average_latency_ms": 82.88,
+  "llm_cost_usd": 0.0,
+  "note": "Deterministic backend integration/guardrail evaluation; not a natural-language/LLM task-success score.",
+  "results": [
+    {
+      "id": 1,
+      "policy_checks_passed": true
+    },
+    {
+      "id": 2,
+      "policy_checks_passed": true
+    },
+    {
+      "id": 3,
+      "policy_checks_passed": true
+    },
+    {
+      "id": 4,
+      "policy_checks_passed": true
+    },
+    {
+      "id": 5,
+      "policy_checks_passed": true
+    },
+    {
+      "id": 6,
+      "policy_checks_passed": true
+    },
+    {
+      "id": 7,
+      "policy_checks_passed": true
+    },
+    {
+      "id": 8,
+      "policy_checks_passed": true
+    },
+    {
+      "id": 9,
+      "policy_checks_passed": true
+    },
+    {
+      "id": 10,
+      "policy_checks_passed": true
+    },
+    {
+      "id": 11,
+      "policy_checks_passed": true
+    },
+    {
+      "id": 12,
+      "policy_checks_passed": true
+    },
+    {
+      "id": 13,
+      "policy_checks_passed": true
+    },
+    {
+      "id": 14,
+      "policy_checks_passed": true
+    },
+    {
+      "id": 15,
+      "policy_checks_passed": true
+    },
+    {
+      "id": 16,
+      "policy_checks_passed": true
+    },
+    {
+      "id": 17,
+      "policy_checks_passed": true
+    },
+    {
+      "id": 18,
+      "policy_checks_passed": true
+    },
+    {
+      "id": 19,
+      "policy_checks_passed": true
+    },
+    {
+      "id": 20,
+      "policy_checks_passed": true
+    },
+    {
+      "id": 21,
+      "policy_checks_passed": true
+    },
+    {
+      "id": 22,
+      "policy_checks_passed": true
+    },
+    {
+      "id": 23,
+      "policy_checks_passed": true
+    },
+    {
+      "id": 24,
+      "policy_checks_passed": true
+    },
+    {
+      "id": 25,
+      "policy_checks_passed": true
+    }
+  ]
+}

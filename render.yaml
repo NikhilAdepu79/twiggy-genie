@@ -1,0 +1,16 @@
+# Deploy as a Docker web service with a persistent disk mounted at /data.
+services:
+  - type: web
+    name: twiggy-genie
+    runtime: docker
+    plan: starter
+    healthCheckPath: /
+    envVars:
+      - key: DATABASE_PATH
+        value: /data/twiggy.db
+      - key: MCP_ALLOWED_HOSTS
+        value: twiggy-genie.onrender.com,localhost:*,127.0.0.1:*
+    disk:
+      name: twiggy-data
+      mountPath: /data
+      sizeGB: 1
